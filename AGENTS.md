@@ -10,7 +10,7 @@
 - Responsibilities: `maze.js` = level geometry/constants; `game.js` = game state + rules/movement/collision; `render.js` = canvas drawing/HUD; `main.js` = input, overlay, RAF loop.
 
 ## Game/domain conventions (load-bearing)
-- Grid is 28 cols x 31 rows, tile size 20px (`canvas` 560x620). Coordinates are `(x, y)` = (col, row), origin top-left.
+- Grid is 28 cols x 31 rows, tile size 20px (`canvas` 560x620). Coordinates are `(x, y)` = (col, row), origin top-left. If you change grid size or `TILE`, update the canvas `width`/`height` in `src/index.html` to match.
 - Tile codes in the grid: `1` wall, `2` dot, `0` empty walkable, `3` ghost-pen door. `MAZE` is the pristine numeric map; `createGame()` copies it to `game.grid` (dots are consumed from `game.grid`, not `MAZE`).
 - Maze source of truth is `MAZE_STR` in `src/js/maze.js` (28-char x 31-row ASCII). Keep it vertically symmetric and keep row 14 as the tunnel row / pen row semantics when editing layout.
 - Movement is sub-tile: Pac-Man speed `1/8` tile/frame, ghosts `1/10`. Turns, dot-eating, and ghost decisions only happen on aligned (integer) cell positions (`aligned()`).

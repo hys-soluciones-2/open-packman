@@ -163,19 +163,32 @@ function ghostTarget( game, ghost ) {
         y: aheadY * 2 - Math.round( blinky.y ),
       };
     }
-    default: // clyde usa de momento la celda de Pac-Man
+    case 'clyde': { // errante: persigue de lejos, vaga cuando esta cerca
+      const gx = Math.round( ghost.x );
+      const gy = Math.round( ghost.y );
+      const dist = Math.abs( gx - px ) + Math.abs( gy - py );
+      // Cerca (<= 8) devuelve null: decideGhost elige una direccion al azar.
+      return dist > 8 ? { x: px, y: py } : null;
+    }
+    default:
       return { x: px, y: py };
   }
+}
+
+// Direcciones validas sin invertir la marcha; si no hay ninguna (callejon),
+// se permite el giro de 180.
+function validDirs( grid, ghost ) {
+  const options = Object.keys( DIRS ).filter(
+    ( dir ) => dir !== OPPOSITE[ ghost.dir ] && canMove( grid, ghost.x, ghost.y, dir, 'ghost' )
+  );
+  return options.length ? options : [ OPPOSITE[ ghost.dir ] ];
 }
 
 // Entre las direcciones validas (sin invertir la marcha salvo callejon),
 // elige la que minimiza la distancia Manhattan al objetivo. Los empates se
 // resuelven con el orden fijo de DIRS: left, right, up, down.
 function chooseToward( grid, ghost, tx, ty ) {
-  const options = Object.keys( DIRS ).filter(
-    ( dir ) => dir !== OPPOSITE[ ghost.dir ] && canMove( grid, ghost.x, ghost.y, dir, 'ghost' )
-  );
-  const choices = options.length ? options : [ OPPOSITE[ ghost.dir ] ];
+  const choices = validDirs( grid, ghost );
 
   let best = choices[ 0 ];
   let bestDist = Infinity;
@@ -192,6 +205,12 @@ function chooseToward( grid, ghost, tx, ty ) {
   return best;
 }
 
+// Direccion aleatoria entre las opciones validas (Clyde cerca de Pac-Man).
+function chooseRandom( grid, ghost ) {
+  const choices = validDirs( grid, ghost );
+  return choices[ Math.floor( Math.random() * choices.length ) ];
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
 
@@ -202,7 +221,8 @@ function decideGhost( game, g ) {
   }
 
   const target = ghostTarget( game, g );
-  g.dir = chooseToward( grid, g, target.x, target.y );
+  // Clyde cerca de Pac-Man no tiene objetivo: elige al azar.
+  g.dir = target ? chooseToward( grid, g, target.x, target.y ) : chooseRandom( grid, g );
 }
 
 function moveGhost( game, g ) {

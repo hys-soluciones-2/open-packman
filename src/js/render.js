@@ -144,6 +144,11 @@ function drawHUD( ctx, game, W ) {
   ctx.fillText( 'VIDAS ' + game.lives, W * TILE - 8, 4 );
 }
 
+// Colores por indice, en el mismo orden que GHOST_STARTS (src/js/maze.js):
+//   [0] rojo    -> blinky
+//   [1] cian    -> pinky
+//   [2] rosa    -> inky
+//   [3] naranja -> clyde
 const GHOST_COLORS = [ '#ff0000', '#00ffff', '#ffb8ff', '#ffb852' ];
 
 function draw( ctx, game, frame ) {

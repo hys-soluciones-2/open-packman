@@ -70,7 +70,37 @@ function canMove( grid, x, y, dir, actor ) {
   const ty = y + d.y;
   // Tunel: salir por un borde en la fila del tunel siempre es valido.
   if ( ty === TUNNEL_ROW && ( tx < 0 || tx >= grid[ 0 ].length ) ) return true;
+  // Puerta de un solo sentido: los fantasmas pueden salir de la pen, pero
+  // no volver a entrar (no se mueven hacia abajo sobre una celda de puerta).
+  if ( actor === 'ghost' && dir === 'down' && grid[ ty ] && grid[ ty ][ tx ] === 3 ) {
+    return false;
+  }
   return !isWall( grid, tx, ty, actor );
+}
+
+// Zona de la pen derivada de coordenadas: filas 12-15, columnas 11-16.
+// La fila 12 incluye la puerta, asi que un fantasma sobre ella sigue saliendo.
+function insidePen( x, y ) {
+  const cx = Math.round( x );
+  const cy = Math.round( y );
+  return cy >= 12 && cy <= 15 && cx >= 11 && cx <= 16;
+}
+
+// Mientras el fantasma esta en la pen ignora su objetivo: se dirige a la
+// columna de la puerta (13 o 14) y sube por ella.
+function exitPenDir( grid, ghost ) {
+  const x = Math.round( ghost.x );
+  const y = Math.round( ghost.y );
+
+  if ( ( x === 13 || x === 14 ) && canMove( grid, x, y, 'up', 'ghost' ) ) {
+    return 'up';
+  }
+
+  const targetX = x <= 13 ? 13 : 14;
+  const horizontal = targetX < x ? 'left' : 'right';
+  if ( canMove( grid, x, y, horizontal, 'ghost' ) ) return horizontal;
+  if ( canMove( grid, x, y, 'up', 'ghost' ) ) return 'up';
+  return ghost.dir;
 }
 
 function wrapTunnel( a, width ) {
@@ -110,35 +140,89 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Objetivo de persecucion segun la personalidad del fantasma.
+// Devuelve la celda (x, y) a la que apunta su proxima decision.
+function ghostTarget( game, ghost ) {
+  const p = game.pacman;
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+  const pd = DIRS[ p.dir ];
+
+  switch ( ghost.kind ) {
+    case 'blinky': // persecucion directa
+      return { x: px, y: py };
+    case 'pinky': // emboscada: 4 celdas delante de Pac-Man
+      return { x: px + pd.x * 4, y: py + pd.y * 4 };
+    case 'inky': { // flanqueo: vector clasico usando la posicion de Blinky
+      const aheadX = px + pd.x * 2;
+      const aheadY = py + pd.y * 2;
+      const blinky = game.ghosts.find( ( other ) => other.kind === 'blinky' );
+      if ( !blinky ) return { x: aheadX, y: aheadY }; // fallback sin Blinky
+      return {
+        x: aheadX * 2 - Math.round( blinky.x ),
+        y: aheadY * 2 - Math.round( blinky.y ),
+      };
+    }
+    case 'clyde': { // errante: persigue de lejos, vaga cuando esta cerca
+      const gx = Math.round( ghost.x );
+      const gy = Math.round( ghost.y );
+      const dist = Math.abs( gx - px ) + Math.abs( gy - py );
+      // Cerca (<= 8) devuelve null: decideGhost elige una direccion al azar.
+      return dist > 8 ? { x: px, y: py } : null;
+    }
+    default:
+      return { x: px, y: py };
+  }
+}
+
+// Direcciones validas sin invertir la marcha; si no hay ninguna (callejon),
+// se permite el giro de 180.
+function validDirs( grid, ghost ) {
+  const options = Object.keys( DIRS ).filter(
+    ( dir ) => dir !== OPPOSITE[ ghost.dir ] && canMove( grid, ghost.x, ghost.y, dir, 'ghost' )
+  );
+  return options.length ? options : [ OPPOSITE[ ghost.dir ] ];
+}
+
+// Entre las direcciones validas (sin invertir la marcha salvo callejon),
+// elige la que minimiza la distancia Manhattan al objetivo. Los empates se
+// resuelven con el orden fijo de DIRS: left, right, up, down.
+function chooseToward( grid, ghost, tx, ty ) {
+  const choices = validDirs( grid, ghost );
+
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const nx = ghost.x + d.x;
+    const ny = ghost.y + d.y;
+    const dist = Math.abs( nx - tx ) + Math.abs( ny - ty );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = dir;
+    }
+  }
+  return best;
+}
+
+// Direccion aleatoria entre las opciones validas (Clyde cerca de Pac-Man).
+function chooseRandom( grid, ghost ) {
+  const choices = validDirs( grid, ghost );
+  return choices[ Math.floor( Math.random() * choices.length ) ];
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
-  const p = game.pacman;
 
-  const options = Object.keys( DIRS ).filter(
-    ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
-  );
-  // Sin salida (callejon): permitir el giro de 180.
-  const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
-
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
-    }
-    g.dir = best;
-  } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
+  // Salida explicita de la pen: ignora el objetivo hasta cruzar la puerta.
+  if ( insidePen( g.x, g.y ) ) {
+    g.dir = exitPenDir( grid, g );
+    return;
   }
+
+  const target = ghostTarget( game, g );
+  // Clyde cerca de Pac-Man no tiene objetivo: elige al azar.
+  g.dir = target ? chooseToward( grid, g, target.x, target.y ) : chooseRandom( grid, g );
 }
 
 function moveGhost( game, g ) {

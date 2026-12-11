@@ -153,7 +153,17 @@ function ghostTarget( game, ghost ) {
       return { x: px, y: py };
     case 'pinky': // emboscada: 4 celdas delante de Pac-Man
       return { x: px + pd.x * 4, y: py + pd.y * 4 };
-    default: // inky y clyde usan de momento la celda de Pac-Man
+    case 'inky': { // flanqueo: vector clasico usando la posicion de Blinky
+      const aheadX = px + pd.x * 2;
+      const aheadY = py + pd.y * 2;
+      const blinky = game.ghosts.find( ( other ) => other.kind === 'blinky' );
+      if ( !blinky ) return { x: aheadX, y: aheadY }; // fallback sin Blinky
+      return {
+        x: aheadX * 2 - Math.round( blinky.x ),
+        y: aheadY * 2 - Math.round( blinky.y ),
+      };
+    }
+    default: // clyde usa de momento la celda de Pac-Man
       return { x: px, y: py };
   }
 }

@@ -70,7 +70,37 @@ function canMove( grid, x, y, dir, actor ) {
   const ty = y + d.y;
   // Tunel: salir por un borde en la fila del tunel siempre es valido.
   if ( ty === TUNNEL_ROW && ( tx < 0 || tx >= grid[ 0 ].length ) ) return true;
+  // Puerta de un solo sentido: los fantasmas pueden salir de la pen, pero
+  // no volver a entrar (no se mueven hacia abajo sobre una celda de puerta).
+  if ( actor === 'ghost' && dir === 'down' && grid[ ty ] && grid[ ty ][ tx ] === 3 ) {
+    return false;
+  }
   return !isWall( grid, tx, ty, actor );
+}
+
+// Zona de la pen derivada de coordenadas: filas 12-15, columnas 11-16.
+// La fila 12 incluye la puerta, asi que un fantasma sobre ella sigue saliendo.
+function insidePen( x, y ) {
+  const cx = Math.round( x );
+  const cy = Math.round( y );
+  return cy >= 12 && cy <= 15 && cx >= 11 && cx <= 16;
+}
+
+// Mientras el fantasma esta en la pen ignora su objetivo: se dirige a la
+// columna de la puerta (13 o 14) y sube por ella.
+function exitPenDir( grid, ghost ) {
+  const x = Math.round( ghost.x );
+  const y = Math.round( ghost.y );
+
+  if ( ( x === 13 || x === 14 ) && canMove( grid, x, y, 'up', 'ghost' ) ) {
+    return 'up';
+  }
+
+  const targetX = x <= 13 ? 13 : 14;
+  const horizontal = targetX < x ? 'left' : 'right';
+  if ( canMove( grid, x, y, horizontal, 'ghost' ) ) return horizontal;
+  if ( canMove( grid, x, y, 'up', 'ghost' ) ) return 'up';
+  return ghost.dir;
 }
 
 function wrapTunnel( a, width ) {
@@ -113,6 +143,12 @@ function movePacman( game ) {
 function decideGhost( game, g ) {
   const grid = game.grid;
   const p = game.pacman;
+
+  // Salida explicita de la pen: ignora el objetivo hasta cruzar la puerta.
+  if ( insidePen( g.x, g.y ) ) {
+    g.dir = exitPenDir( grid, g );
+    return;
+  }
 
   const options = Object.keys( DIRS ).filter(
     ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )

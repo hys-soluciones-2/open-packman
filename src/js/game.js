@@ -13,6 +13,10 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
 
+// Tiempo de espera entre salidas de la pen (~2 s a 60 fps). El fantasma
+// espera quieto en su celda hasta que game.frame alcanza su releaseAt.
+const GHOST_RELEASE_DELAY = 120;
+
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
 function createGame() {
@@ -28,6 +32,7 @@ function createGame() {
     score: 0,
     lives: 3,
     dotsRemaining: dots,
+    frame: 0,
     grid,
     pacman: {
       x: PACMAN_START.x,
@@ -36,12 +41,14 @@ function createGame() {
       nextDir: null,
       speed: PACMAN_SPEED,
     },
-    ghosts: GHOST_STARTS.map( ( g ) => ( {
+    ghosts: GHOST_STARTS.map( ( g, i ) => ( {
       x: g.x,
       y: g.y,
       dir: 'up',
       speed: GHOST_SPEED,
       kind: g.kind,
+      // Salidas escalonadas: 0, 2 s, 4 s y 6 s.
+      releaseAt: i * GHOST_RELEASE_DELAY,
     } ) ),
   };
 }
@@ -108,6 +115,16 @@ function wrapTunnel( a, width ) {
     if ( a.x < 0 ) a.x += width;
     else if ( a.x >= width ) a.x -= width;
   }
+}
+
+// Hay otro fantasma ocupando (o cruzando) la celda indicada?
+function occupiedByOtherGhost( game, ghost, x, y ) {
+  return game.ghosts.some(
+    ( other ) =>
+      other !== ghost &&
+      Math.abs( other.x - x ) < 0.5 &&
+      Math.abs( other.y - y ) < 0.5
+  );
 }
 
 function movePacman( game ) {
@@ -229,11 +246,18 @@ function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
+  // Espera en la pen hasta que le toque salir.
+  if ( game.frame < g.releaseAt ) return;
+
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
     decideGhost( game, g );
     if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+    // No subir sobre otro fantasma mientras se sale de la pen.
+    if ( insidePen( g.x, g.y ) && g.dir === 'up' && occupiedByOtherGhost( game, g, g.x, g.y - 1 ) ) {
+      return;
+    }
   }
 
   const d = DIRS[ g.dir ];
@@ -252,6 +276,8 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    // Reinicia el escalonado de salida desde el frame actual.
+    g.releaseAt = game.frame + i * GHOST_RELEASE_DELAY;
   } );
 }
 
@@ -260,6 +286,7 @@ function collides( a, b ) {
 }
 
 function update( game ) {
+  game.frame++;
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 

@@ -1,6 +1,6 @@
 # SPEC 02 — Power pellets y modo asustado
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-11
 > **Objetivo:** Añadir cuatro power pellets que, al comerse, dan 50 puntos e inician 6 segundos de modo asustado en el que Pac-Man puede comerse a los fantasmas con puntuación en cadena.

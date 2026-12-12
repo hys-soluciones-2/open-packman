@@ -13,6 +13,12 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
 
+const POWER_PELLET_SCORE = 50;
+const FRIGHT_FRAMES = 360;          // 6 s a 60 fps
+const FRIGHT_FLASH_FRAMES = 120;    // últimos 2 s parpadeando
+const GHOST_RESPAWN_DELAY = 60;     // 1 s en la pen tras ser comido
+const GHOST_EAT_SCORES = [ 200, 400, 800, 1600 ];
+
 // Tiempo de espera entre salidas de la pen (~2 s a 60 fps). El fantasma
 // espera quieto en su celda hasta que game.frame alcanza su releaseAt.
 const GHOST_RELEASE_DELAY = 120;
@@ -25,7 +31,7 @@ function createGame() {
   grid[ PACMAN_START.y ][ PACMAN_START.x ] = 0;
 
   let dots = 0;
-  for ( const row of grid ) for ( const v of row ) if ( v === 2 ) dots++;
+  for ( const row of grid ) for ( const v of row ) if ( v === 2 || v === 4 ) dots++;
 
   return {
     state: 'start',
@@ -33,6 +39,8 @@ function createGame() {
     lives: 3,
     dotsRemaining: dots,
     frame: 0,
+    frightTimer: 0,   // frames restantes de modo asustado; 0 = inactivo
+    ghostsEaten: 0,   // fantasmas comidos en el efecto actual (índice del combo)
     grid,
     pacman: {
       x: PACMAN_START.x,
@@ -141,10 +149,11 @@ function movePacman( game ) {
       p.dir = p.nextDir;
       p.nextDir = null;
     }
-    // Comer dot.
-    if ( grid[ p.y ][ p.x ] === 2 ) {
+    // Comer dot o power pellet.
+    const tile = grid[ p.y ][ p.x ];
+    if ( tile === 2 || tile === 4 ) {
       grid[ p.y ][ p.x ] = 0;
-      game.score += 10;
+      game.score += tile === 4 ? POWER_PELLET_SCORE : 10;
       game.dotsRemaining--;
     }
     // Si no puede seguir, se detiene en la celda.

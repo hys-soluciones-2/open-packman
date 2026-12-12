@@ -57,6 +57,7 @@ function createGame() {
       kind: g.kind,
       // Salidas escalonadas: 0, 2 s, 4 s y 6 s.
       releaseAt: i * GHOST_RELEASE_DELAY,
+      eaten: false,
     } ) ),
   };
 }
@@ -135,6 +136,21 @@ function occupiedByOtherGhost( game, ghost, x, y ) {
   );
 }
 
+function startFright( game ) {
+  game.frightTimer = FRIGHT_FRAMES;
+  game.ghostsEaten = 0;
+  for ( const g of game.ghosts ) {
+    g.eaten = false;
+    // Inversion unica al empezar el efecto: solo fantasmas fuera de la pen.
+    if ( !insidePen( g.x, g.y ) ) {
+      const opposite = OPPOSITE[ g.dir ];
+      if ( opposite && canMove( game.grid, Math.round( g.x ), Math.round( g.y ), opposite, 'ghost' ) ) {
+        g.dir = opposite;
+      }
+    }
+  }
+}
+
 function movePacman( game ) {
   const p = game.pacman;
   const grid = game.grid;
@@ -155,6 +171,7 @@ function movePacman( game ) {
       grid[ p.y ][ p.x ] = 0;
       game.score += tile === 4 ? POWER_PELLET_SCORE : 10;
       game.dotsRemaining--;
+      if ( tile === 4 ) startFright( game );
     }
     // Si no puede seguir, se detiene en la celda.
     if ( !canMove( grid, p.x, p.y, p.dir, 'pacman' ) ) return;
@@ -246,6 +263,12 @@ function decideGhost( game, g ) {
     return;
   }
 
+  // Modo asustado: movimiento aleatorio en cada interseccion.
+  if ( game.frightTimer > 0 && !g.eaten ) {
+    g.dir = chooseRandom( grid, g );
+    return;
+  }
+
   const target = ghostTarget( game, g );
   // Clyde cerca de Pac-Man no tiene objetivo: elige al azar.
   g.dir = target ? chooseToward( grid, g, target.x, target.y ) : chooseRandom( grid, g );
@@ -308,6 +331,14 @@ function update( game ) {
       }
       resetPositions( game );
       break;
+    }
+  }
+
+  if ( game.frightTimer > 0 ) {
+    game.frightTimer--;
+    if ( game.frightTimer === 0 ) {
+      game.ghostsEaten = 0;
+      game.ghosts.forEach( ( g ) => { g.eaten = false; } );
     }
   }
 

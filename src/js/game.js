@@ -298,18 +298,30 @@ function moveGhost( game, g ) {
   wrapTunnel( g, width );
 }
 
+function resetGhostToStart( game, ghost ) {
+  const start = GHOST_STARTS.find( ( s ) => s.kind === ghost.kind );
+  if ( !start ) return;
+  ghost.x = start.x;
+  ghost.y = start.y;
+  ghost.dir = 'up';
+  ghost.releaseAt = game.frame + GHOST_RESPAWN_DELAY;
+}
+
 function resetPositions( game ) {
   const p = game.pacman;
   p.x = PACMAN_START.x;
   p.y = PACMAN_START.y;
   p.dir = 'left';
   p.nextDir = null;
+  game.frightTimer = 0;
+  game.ghostsEaten = 0;
   game.ghosts.forEach( ( g, i ) => {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
     // Reinicia el escalonado de salida desde el frame actual.
     g.releaseAt = game.frame + i * GHOST_RELEASE_DELAY;
+    g.eaten = false;
   } );
 }
 
@@ -324,6 +336,13 @@ function update( game ) {
 
   for ( const g of game.ghosts ) {
     if ( collides( game.pacman, g ) ) {
+      if ( game.frightTimer > 0 && !g.eaten ) {
+        game.score += GHOST_EAT_SCORES[ Math.min( game.ghostsEaten, 3 ) ];
+        game.ghostsEaten++;
+        g.eaten = true;
+        resetGhostToStart( game, g );
+        continue;
+      }
       game.lives--;
       if ( game.lives <= 0 ) {
         game.state = 'lost';

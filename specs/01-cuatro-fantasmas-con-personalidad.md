@@ -87,20 +87,22 @@ Reglas de movimiento:
 
 ## Criterios de aceptación
 
-- [ ] `src/index.html` carga sin errores en la consola.
-- [ ] Se dibujan exactamente 4 fantasmas, en orden de color rojo, cian, rosa y naranja.
-- [ ] Los 4 fantasmas comienzan dentro de la pen y salen a la fila 11 o superior.
-- [ ] Ningún fantasma vuelve a entrar en la pen después de salir.
-- [ ] Pac-Man sigue sin poder cruzar ninguna celda de puerta (`3`).
-- [ ] En cada celda alineada, Blinky elige la dirección válida que minimiza la distancia Manhattan a la celda actual de Pac-Man.
-- [ ] Pinky apunta a la celda que está 4 celdas delante de Pac-Man según su dirección actual.
-- [ ] Inky apunta a `2 × (Pac-Man + 2 delante) − Blinky`.
-- [ ] Clyde persigue a Pac-Man cuando la distancia Manhattan es mayor que 8 y elige al azar entre las direcciones válidas cuando es 8 o menos.
-- [ ] Ningún fantasma invierte la marcha en una intersección; solo lo hace en un callejón sin salida.
-- [ ] Los 4 fantasmas usan la misma velocidad `0.1`.
-- [ ] Al colisionar con Pac-Man, se resta una vida y los 4 fantasmas vuelven a sus celdas iniciales mirando hacia arriba.
-- [ ] El conteo de dots, la victoria y la derrota siguen funcionando igual.
+- [x] `src/index.html` carga sin errores en la consola.
+- [x] Se dibujan exactamente 4 fantasmas, en orden de color rojo, cian, rosa y naranja.
+- [x] Los 4 fantasmas comienzan dentro de la pen y salen a la fila 11 o superior.
+- [x] Ningún fantasma vuelve a entrar en la pen después de salir.
+- [x] Pac-Man sigue sin poder cruzar ninguna celda de puerta (`3`).
+- [x] En cada celda alineada, Blinky elige la dirección válida que minimiza la distancia Manhattan a la celda actual de Pac-Man.
+- [x] Pinky apunta a la celda que está 4 celdas delante de Pac-Man según su dirección actual.
+- [x] Inky apunta a `2 × (Pac-Man + 2 delante) − Blinky`.
+- [x] Clyde persigue a Pac-Man cuando la distancia Manhattan es mayor que 8 y elige al azar entre las direcciones válidas cuando es 8 o menos.
+- [x] Ningún fantasma invierte la marcha en una intersección; solo lo hace en un callejón sin salida.
+- [x] Los 4 fantasmas usan la misma velocidad `0.1`.
+- [x] Al colisionar con Pac-Man, se resta una vida y los 4 fantasmas vuelven a sus celdas iniciales mirando hacia arriba.
+- [x] El conteo de dots, la victoria y la derrota siguen funcionando igual.
 - [ ] Los fantasmas se atraviesan entre sí sin alterar su comportamiento.
+
+> **Nota de validación:** los criterios de personalidad y persecución se cumplen fuera de la pen; mientras un fantasma está dentro, manda `exitPenDir`. El único criterio no cumplido es el de atravesarse entre sí: `occupiedByOtherGhost` impide que un fantasma suba si otro ocupa la celda superior durante la salida de la pen, por lo que ahí sí se altera el comportamiento.
 
 ## Decisiones tomadas y descartadas
 
